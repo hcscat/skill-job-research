@@ -50,7 +50,7 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
 
 
 def open_url(request, hosts, timeout=25):
-    """Open a request whose every redirect hop stays within `hosts`."""
+    """Open a request whose every redirect hop stays within `hosts`; hops are host-checked only, not paced."""
     if not url_allowed(request if isinstance(request, str) else request.full_url, hosts):
         raise RedirectBlocked("initial_url")
     return urllib.request.build_opener(_Redirects(hosts)).open(request, timeout=timeout)
@@ -65,7 +65,10 @@ class SourceGate:
         self._last, self.code, self.requests = None, None, 0
 
     def call(self, perform, url=None):
-        """Run one request: hold check, host policy, randomized gap, then restriction classification."""
+        """Run one request: hold check, host policy, randomized gap, then restriction classification.
+
+        The gap and the request count apply per `call()`; redirects inside `perform` add neither.
+        """
         with self._lock:
             if self.code:
                 raise SourceHeld(self.code)
@@ -86,7 +89,8 @@ class SourceGate:
                 raise
             finally:
                 self._last = self._clock()
-            if self.challenge and isinstance(result, str) and self.challenge.search(result):
+            text = result.decode("utf-8", errors="ignore") if isinstance(result, (bytes, bytearray)) else result
+            if self.challenge and isinstance(text, str) and self.challenge.search(text):
                 self.code = "security_check"
                 raise SourceHeld(self.code)
             return result

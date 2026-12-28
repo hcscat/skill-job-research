@@ -42,6 +42,7 @@ def test_requests_are_paced_and_counted():
     (lambda: (_ for _ in ()).throw(http_error(403)), "access_restricted"),
     (lambda: (_ for _ in ()).throw(http_error(429)), "rate_limited"),
     (lambda: "<html>Please complete the security check</html>", "security_check"),
+    (lambda: b"<html>Please complete the security check</html>", "security_check"),
 ])
 def test_tc_v2_17_restriction_holds_the_source_without_retry(failure, code):
     calls = []
